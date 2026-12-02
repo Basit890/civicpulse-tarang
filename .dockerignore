@@ -1,0 +1,7 @@
+.venv/
+.git/
+data/
+*.csv
+*.zip
+*.parquet
+*.pdf
