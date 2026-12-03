@@ -228,3 +228,5 @@ data/
 *.zip
 *.parquet
 *.pdf
+*.duckdb
+*.duckdb.wal
