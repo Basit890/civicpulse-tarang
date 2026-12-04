@@ -52,3 +52,13 @@ def load_month(month):
 
 if __name__ == "__main__":
     load_month(sys.argv[1])
+
+
+def load_all():
+    import glob
+    months = sorted(
+        f[-11:-4] for f in glob.glob("data/raw/TB_tickets_20*.csv")
+    )
+    for m in months:
+        load_month(m)
+    print(f"loaded {len(months)} months")
