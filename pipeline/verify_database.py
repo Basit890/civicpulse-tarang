@@ -6,7 +6,7 @@ import pandas as pd
 
 # Locate the database
 database_path = Path(
-    "data/processed/civicpulse.duckdb"
+    "data/warehouse.duckdb"
 )
 
 if not database_path.exists():
@@ -40,25 +40,7 @@ rejected_count = con.execute("""
 """).fetchone()[0]
 
 
-# Count original raw records
-raw_folder = Path("data/raw")
-
-csv_files = sorted(
-    raw_folder.glob("TB_tickets_????_??.csv")
-)
-
-raw_count = 0
-
-for file in csv_files:
-
-    df = pd.read_csv(
-        file,
-        dtype=str,
-        keep_default_na=False
-    )
-
-    raw_count += len(df)
-
+raw_count = con.execute("SELECT COUNT(*) FROM raw_tickets").fetchone()[0]
 
 # Display record counts
 print("\nRecord reconciliation:")
@@ -122,3 +104,4 @@ print(con.execute("""
 con.close()
 
 print("\nDATABASE VERIFICATION: PASSED")
+

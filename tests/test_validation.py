@@ -312,3 +312,4 @@ def test_row_reconciliation():
     finally:
 
         con.close()
+

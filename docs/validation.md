@@ -83,7 +83,7 @@ rule is outside the current implementation.
 
 ### loaded
 
-Contains records that pass validation.
+Contains records that pass validation, with CUST_HASH (SHA-256 from the loader) instead of CUST_ID.
 
 ### rejects
 
@@ -114,7 +114,15 @@ for each source file and the overall dataset.
 
 ## 10. Running Validation
 
+The loader and validator share `data/warehouse.duckdb`. The loader preserves every raw record, source filename and one-based source record number. A SHA-256 fingerprint of the original record supports exact duplicate detection without retaining names or phone numbers. The loader invokes validation in the same transaction and records actual loaded and rejected counts in run_log. Historical log entries describe the run at the time it occurred.
+ 
+Existing databases created by the old loader lack source provenance. Back up the old database and rebuild with the updated loader; do not delete the original files.
+
 Run from the project root:
+
+    python pipeline/load.py all
+
+To revalidate the existing raw_tickets snapshot:
 
     python pipeline/validate.py
 
@@ -137,4 +145,5 @@ record insertion and row reconciliation.
 
 - Align reason codes with the approved Design Document.
 - Confirm provisional business-rule assumptions.
-- Integrate with the team's DuckDB/Parquet pipeline.
+- Parquet integration remains pending.
+
