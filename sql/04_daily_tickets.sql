@@ -1,3 +1,5 @@
+-- Table: daily_tickets. Holds: fault tickets opened and closed per day.
+-- Grain: one row per day, area and fault type.
 -- One row per day, area and fault type: how many tickets opened and closed.
 CREATE OR REPLACE TABLE daily_tickets AS
 WITH opened AS (

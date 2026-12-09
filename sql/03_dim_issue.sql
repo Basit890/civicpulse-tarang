@@ -1,3 +1,5 @@
+-- Table: dim_issue. Holds: fault types with the hours allowed for home and business.
+-- Grain: one row per fault type.
 -- One row per fault type, with the time allowed (from the client's targets file).
 -- BILLING and INSTALLATION are not faults, so they have no limit.
 CREATE OR REPLACE TABLE dim_issue AS

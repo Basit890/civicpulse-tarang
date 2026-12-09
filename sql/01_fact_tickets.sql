@@ -1,3 +1,5 @@
+-- Table: fact_tickets. Holds: every validated ticket with real timestamps and hours to close.
+-- Grain: one row per ticket.
 -- One row per validated ticket. Built from the "loaded" table.
 -- Raw values are kept; standardised values go in new columns.
 CREATE OR REPLACE TABLE fact_tickets AS
