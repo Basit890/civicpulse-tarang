@@ -22,8 +22,8 @@ SELECT
     upper(trim(STATE))              AS state,
     AREA                            AS area_name,
     ISSUE_STANDARD                  AS issue_standard,
-    ISSUE_STANDARD IN ('NO INTERNET','LINK DOWN','ONT FAULT',
-        'FREQUENT DISCONNECTION','SLOW SPEED','WIFI ISSUE') AS is_fault,
+    ISSUE_STANDARD IN (SELECT upper(trim(ISSUE))
+        FROM read_csv('data/raw/TB_tickets_targets.csv')) AS is_fault,
     VIA                             AS via,
     CUST_HASH                       AS cust_hash,
     PLAN                            AS plan_raw,

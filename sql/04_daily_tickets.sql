@@ -3,11 +3,11 @@ CREATE OR REPLACE TABLE daily_tickets AS
 WITH opened AS (
     SELECT CAST(created_at AS DATE) AS day, area_name, issue_standard,
            count(*) AS tickets_opened
-    FROM fact_tickets GROUP BY ALL
+    FROM fact_tickets WHERE is_fault GROUP BY ALL
 ), closed AS (
     SELECT CAST(closed_at AS DATE) AS day, area_name, issue_standard,
            count(*) AS tickets_closed
-    FROM fact_tickets WHERE closed_at IS NOT NULL GROUP BY ALL
+    FROM fact_tickets WHERE closed_at IS NOT NULL AND is_fault GROUP BY ALL
 )
 SELECT coalesce(o.day, c.day) AS day,
        coalesce(o.area_name, c.area_name) AS area_name,
