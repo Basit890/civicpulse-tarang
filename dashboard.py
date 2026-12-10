@@ -57,7 +57,6 @@ st.html("""
     color: #FFFFFF;
     font-size: 32px;
     font-weight: 700;
-    margin: 0;
 }
 
 .dashboard-subtitle {
@@ -138,10 +137,12 @@ DB_PATH = (
 
 
 def run_query(query, params=None):
+
     with duckdb.connect(
         str(DB_PATH),
         read_only=True
     ) as con:
+
         return con.execute(
             query,
             params or []
@@ -149,6 +150,7 @@ def run_query(query, params=None):
 
 
 if not DB_PATH.exists():
+
     st.error("Warehouse database not found.")
     st.stop()
 
@@ -199,11 +201,12 @@ end_date = st.sidebar.date_input(
 
 
 if start_date > end_date:
+
     st.error("Start date cannot be after end date.")
     st.stop()
 
 
-# Retrieve service areas
+# Retrieve actual service areas
 
 areas = run_query("""
     SELECT DISTINCT area_name
@@ -224,7 +227,7 @@ area = st.sidebar.selectbox(
 )
 
 
-# Retrieve fault categories
+# Retrieve actual fault categories
 
 issues = run_query("""
     SELECT DISTINCT issue_standard
@@ -253,11 +256,6 @@ st.sidebar.info(
     "Development version"
 )
 
-st.sidebar.caption(
-    "Filters are available but are not yet "
-    "connected to the KPI calculations."
-)
-
 
 # ==================================================
 # 5. DASHBOARD HEADER
@@ -265,68 +263,162 @@ st.sidebar.caption(
 
 st.html(f"""
 <div class="dashboard-header">
+
     <div class="dashboard-title">
         TARANG BROADBAND
     </div>
+
     <div class="dashboard-subtitle">
         Customer Complaints &amp; Service Performance
     </div>
+
     <div class="dashboard-period">
-        Available reporting period:
-        {min_date.strftime('%d %B %Y')}
+        Selected reporting period:
+        {start_date.strftime('%d %B %Y')}
         -
-        {max_date.strftime('%d %B %Y')}
+        {end_date.strftime('%d %B %Y')}
     </div>
+
 </div>
 """)
 
 
 st.info(
-    "Development preview: KPI values represent "
-    "the full review dataset. Selected filters "
-    "do not yet affect these values. "
-    "Cross-channel deduplication is pending."
+    "Development preview: complaint figures are "
+    "provisional until cross-channel deduplication "
+    "and final measure definitions are completed."
 )
 
 
 # ==================================================
-# 6. RETRIEVE WAREHOUSE FIGURES
+# 6. BUILD DYNAMIC SQL FILTERS
 # ==================================================
 
-summary = run_query("""
-    SELECT
-        COUNT(*) AS total_complaints,
-        COUNT(closed_at) AS closed_complaints
-    FROM fact_tickets
-    WHERE is_fault = TRUE
-""")
+conditions = [
+    "day BETWEEN ? AND ?"
+]
 
+params = [
+    start_date,
+    end_date
+]
+
+
+if area != "All Areas":
+
+    conditions.append("area_name = ?")
+    params.append(area)
+
+
+if issue != "All Issues":
+
+    conditions.append("issue_standard = ?")
+    params.append(issue)
+
+
+where_clause = " AND ".join(conditions)
+
+
+# ==================================================
+# 7. RETRIEVE DAILY COMPLAINT DATA
+# ==================================================
+
+daily_data = run_query(
+    f"""
+    SELECT
+        day,
+        SUM(tickets_opened) AS opened,
+        SUM(tickets_closed) AS closed
+    FROM daily_tickets
+    WHERE {where_clause}
+    GROUP BY day
+    ORDER BY day
+    """,
+    params
+)
+
+
+# Create a complete date range
+
+all_days = pd.DataFrame({
+    "day": pd.date_range(
+        start=start_date,
+        end=end_date
+    )
+})
+
+
+daily_data["day"] = pd.to_datetime(
+    daily_data["day"]
+)
+
+
+daily_data = all_days.merge(
+    daily_data,
+    on="day",
+    how="left"
+)
+
+
+daily_data[["opened", "closed"]] = (
+    daily_data[["opened", "closed"]]
+    .fillna(0)
+    .astype(int)
+)
+
+
+# ==================================================
+# 8. CALCULATE PROVISIONAL KPI VALUES
+# ==================================================
 
 total_complaints = int(
-    summary["total_complaints"].iloc[0]
+    daily_data["opened"].sum()
 )
 
 
 closed_complaints = int(
-    summary["closed_complaints"].iloc[0]
+    daily_data["closed"].sum()
 )
 
 
-backlog = run_query("""
+# Overall backlog on the selected end date.
+# Area/category backlog is awaiting warehouse changes.
+
+backlog = run_query(
+    """
     SELECT open_at_end_of_day
     FROM daily_backlog
-    ORDER BY day DESC
-    LIMIT 1
-""")
-
-
-open_backlog = int(
-    backlog["open_at_end_of_day"].iloc[0]
+    WHERE day = ?
+    """,
+    [end_date]
 )
+
+
+if (
+    area == "All Areas"
+    and issue == "All Issues"
+    and not backlog.empty
+):
+
+    backlog_value = (
+        f"{int(backlog['open_at_end_of_day'].iloc[0]):,}"
+    )
+
+    backlog_description = (
+        "Outstanding at selected end date"
+    )
+
+else:
+
+    backlog_value = "—"
+
+    backlog_description = (
+        "Filtered backlog awaiting warehouse update"
+    )
 
 
 # ==================================================
-# 7. REUSABLE KPI CARD FUNCTION
+# 9. REUSABLE KPI CARD FUNCTION
 # ==================================================
 
 def kpi_card(
@@ -362,7 +454,7 @@ def kpi_card(
 
 
 # ==================================================
-# 8. KEY PERFORMANCE INDICATORS
+# 10. KEY PERFORMANCE INDICATORS
 # ==================================================
 
 st.html("""
@@ -376,31 +468,34 @@ col1, col2, col3 = st.columns(3)
 
 
 with col1:
+
     kpi_card(
         "📋",
         "Total Complaints",
         f"{total_complaints:,}",
-        "Validated fault records",
+        "Fault records opened in selected period",
         "#247BA0"
     )
 
 
 with col2:
+
     kpi_card(
         "✓",
         "Closed Complaints",
         f"{closed_complaints:,}",
-        "Records with closure timestamps",
+        "Fault records closed in selected period",
         "#159A80"
     )
 
 
 with col3:
+
     kpi_card(
         "⏳",
         "Open Backlog",
-        f"{open_backlog:,}",
-        "Outstanding at reporting period end",
+        backlog_value,
+        backlog_description,
         "#E5A34D"
     )
 
@@ -409,6 +504,7 @@ col4, col5, col6 = st.columns(3)
 
 
 with col4:
+
     kpi_card(
         "🕒",
         "Median Closure Time",
@@ -419,6 +515,7 @@ with col4:
 
 
 with col5:
+
     kpi_card(
         "📈",
         "90th Percentile Closure Time",
@@ -429,6 +526,7 @@ with col5:
 
 
 with col6:
+
     kpi_card(
         "🎯",
         "Closed Within Time Allowed",
@@ -439,10 +537,263 @@ with col6:
 
 
 # ==================================================
-# 9. DASHBOARD FOOTER
+# 11. DAILY COMPLAINT TRENDS
+# ==================================================
+
+st.html("""
+<div class="section-title">
+    Daily Complaint Trends
+</div>
+""")
+
+
+with st.container(border=True):
+
+    st.subheader("Opened and Closed Complaints")
+
+    st.caption(
+        "Daily complaint activity within "
+        "the selected reporting period."
+    )
+
+    chart_data = daily_data.rename(
+        columns={
+            "opened": "Opened Complaints",
+            "closed": "Closed Complaints"
+        }
+    )
+
+    st.line_chart(
+        chart_data,
+        x="day",
+        y=[
+            "Opened Complaints",
+            "Closed Complaints"
+        ],
+        color=[
+            "#247BA0",
+            "#159A80"
+        ],
+        height=350
+    )
+
+
+# ==================================================
+# 12. OPEN BACKLOG TREND
+# ==================================================
+
+st.html("""
+<div class="section-title">
+    Open Backlog Trend
+</div>
+""")
+
+
+with st.container(border=True):
+
+    if (
+        area == "All Areas"
+        and issue == "All Issues"
+    ):
+
+        backlog_data = run_query(
+            """
+            SELECT
+                day,
+                open_at_end_of_day
+            FROM daily_backlog
+            WHERE day BETWEEN ? AND ?
+            ORDER BY day
+            """,
+            [start_date, end_date]
+        )
+
+        backlog_data = backlog_data.rename(
+            columns={
+                "open_at_end_of_day":
+                "Outstanding Complaints"
+            }
+        )
+
+        st.line_chart(
+            backlog_data,
+            x="day",
+            y="Outstanding Complaints",
+            color="#E5A34D",
+            height=300
+        )
+
+        st.caption(
+            "Outstanding fault tickets "
+            "at the end of each day."
+        )
+
+    else:
+
+        st.info(
+            "Filtered backlog trends will be "
+            "available after the warehouse "
+            "supports area and issue granularity."
+        )
+
+
+# ==================================================
+# 13. COMPLAINT DISTRIBUTION
+# ==================================================
+
+st.html("""
+<div class="section-title">
+    Complaint Distribution
+</div>
+""")
+
+
+left, right = st.columns(2)
+
+
+# Complaint distribution by issue
+
+with left:
+
+    with st.container(border=True):
+
+        st.subheader("Complaints by Issue Category")
+
+        issue_data = run_query(
+            f"""
+            SELECT
+                issue_standard,
+                SUM(tickets_opened) AS complaints
+            FROM daily_tickets
+            WHERE {where_clause}
+            GROUP BY issue_standard
+            HAVING SUM(tickets_opened) > 0
+            ORDER BY complaints DESC
+            """,
+            params
+        )
+
+        if issue_data.empty:
+
+            st.info(
+                "No complaints match the filters."
+            )
+
+        else:
+
+            st.bar_chart(
+                issue_data,
+                x="issue_standard",
+                y="complaints",
+                color="#247BA0",
+                horizontal=True,
+                height=350
+            )
+
+
+# Complaint distribution by area
+
+with right:
+
+    with st.container(border=True):
+
+        st.subheader("Top 10 Areas by Complaint Volume")
+
+        area_data = run_query(
+            f"""
+            SELECT
+                area_name,
+                SUM(tickets_opened) AS complaints
+            FROM daily_tickets
+            WHERE {where_clause}
+            GROUP BY area_name
+            HAVING SUM(tickets_opened) > 0
+            ORDER BY complaints DESC
+            LIMIT 10
+            """,
+            params
+        )
+
+        if area_data.empty:
+
+            st.info(
+                "No complaints match the filters."
+            )
+
+        else:
+
+            st.bar_chart(
+                area_data,
+                x="area_name",
+                y="complaints",
+                color="#159A80",
+                horizontal=True,
+                height=350
+            )
+
+
+# ==================================================
+# 14. AREA COMPLAINT VOLUME RANKING
+# ==================================================
+
+st.html("""
+<div class="section-title">
+    Area Complaint Volume Ranking
+</div>
+""")
+
+
+ranking = run_query(
+    f"""
+    SELECT
+        area_name AS area,
+        SUM(tickets_opened) AS opened,
+        SUM(tickets_closed) AS closed
+    FROM daily_tickets
+    WHERE {where_clause}
+    GROUP BY area_name
+    ORDER BY opened DESC, area_name
+    """,
+    params
+)
+
+
+ranking.insert(
+    0,
+    "Rank",
+    range(1, len(ranking) + 1)
+)
+
+
+ranking = ranking.rename(
+    columns={
+        "area": "Service Area",
+        "opened": "Opened Complaints",
+        "closed": "Closed Complaints"
+    }
+)
+
+
+st.dataframe(
+    ranking,
+    hide_index=True,
+    width="stretch"
+)
+
+
+st.caption(
+    "Ranking by complaint volume only. "
+    "The final repeat complaint ranking "
+    "will be integrated separately."
+)
+
+
+# ==================================================
+# 15. DASHBOARD FOOTER
 # ==================================================
 
 st.divider()
+
 
 st.html("""
 <div class="footer">
