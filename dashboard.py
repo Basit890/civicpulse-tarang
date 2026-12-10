@@ -2,24 +2,25 @@
 import streamlit as st
 import duckdb
 import pandas as pd
+import altair as alt
 from pathlib import Path
 
 
-# ==================================================
+# ==========================================================
 # 1. PAGE CONFIGURATION
-# ==================================================
+# ==========================================================
 
 st.set_page_config(
-    page_title="Tarang Broadband Dashboard",
+    page_title="Tarang Broadband | CivicPulse",
     page_icon="📊",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
 
-# ==================================================
-# 2. CUSTOM CSS STYLING
-# ==================================================
+# ==========================================================
+# 2. DASHBOARD STYLING
+# ==========================================================
 
 st.html("""
 <style>
@@ -38,23 +39,20 @@ st.html("""
     background-color: #E8EFF7;
 }
 
-[data-testid="stSidebar"] label,
-[data-testid="stSidebar"] h1,
-[data-testid="stSidebar"] h2 {
-    color: #142D49;
+[data-testid="stSidebar"] label {
+    color: #173B59;
+    font-weight: 600;
 }
 
 .dashboard-header {
-    background: linear-gradient(
-        120deg, #142D49, #24577D
-    );
+    background: linear-gradient(120deg, #142D49, #24577D);
     padding: 30px;
     border-radius: 12px;
     margin-bottom: 20px;
 }
 
 .dashboard-title {
-    color: #FFFFFF;
+    color: white;
     font-size: 32px;
     font-weight: 700;
 }
@@ -62,7 +60,7 @@ st.html("""
 .dashboard-subtitle {
     color: #D6E5F2;
     font-size: 17px;
-    margin-top: 8px;
+    margin-top: 5px;
 }
 
 .dashboard-period {
@@ -72,36 +70,35 @@ st.html("""
 }
 
 .section-title {
-    color: #142D49;
+    color: #173B59;
     font-size: 23px;
     font-weight: 700;
-    margin-top: 20px;
+    margin-top: 25px;
     margin-bottom: 15px;
 }
 
 .kpi-card {
-    background-color: #FFFFFF;
+    background: white;
     border-radius: 12px;
     padding: 22px;
     border-left: 5px solid #247BA0;
-    box-shadow: 0 3px 12px rgba(0,0,0,0.06);
-    margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
     min-height: 180px;
 }
 
 .kpi-icon {
     font-size: 24px;
-    margin-bottom: 8px;
 }
 
 .kpi-label {
     color: #64748B;
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 600;
+    margin-top: 8px;
 }
 
 .kpi-value {
-    color: #142D49;
+    color: #173B59;
     font-size: 34px;
     font-weight: 700;
     margin-top: 5px;
@@ -110,23 +107,23 @@ st.html("""
 .kpi-description {
     color: #64748B;
     font-size: 12px;
-    margin-top: 5px;
+    margin-top: 8px;
 }
 
 .footer {
     color: #64748B;
     text-align: center;
     font-size: 12px;
-    padding: 20px;
+    padding: 15px;
 }
 
 </style>
 """)
 
 
-# ==================================================
+# ==========================================================
 # 3. DATABASE CONNECTION
-# ==================================================
+# ==========================================================
 
 DB_PATH = (
     Path(__file__).resolve().parent.parent
@@ -137,52 +134,30 @@ DB_PATH = (
 
 
 def run_query(query, params=None):
-
-    with duckdb.connect(
-        str(DB_PATH),
-        read_only=True
-    ) as con:
-
-        return con.execute(
-            query,
-            params or []
-        ).df()
+    with duckdb.connect(str(DB_PATH), read_only=True) as con:
+        return con.execute(query, params or []).df()
 
 
 if not DB_PATH.exists():
-
-    st.error("Warehouse database not found.")
+    st.error("Warehouse database was not found.")
     st.stop()
 
 
-# ==================================================
+# ==========================================================
 # 4. SIDEBAR FILTERS
-# ==================================================
+# ==========================================================
 
 st.sidebar.title("Dashboard Filters")
 
-st.sidebar.markdown(
-    "Select a reporting period, service area "
-    "and fault category."
-)
-
-
-calendar = run_query("""
+date_limits = run_query("""
     SELECT
         MIN(day) AS min_date,
         MAX(day) AS max_date
     FROM dim_calendar
 """)
 
-
-min_date = pd.Timestamp(
-    calendar["min_date"].iloc[0]
-).date()
-
-max_date = pd.Timestamp(
-    calendar["max_date"].iloc[0]
-).date()
-
+min_date = date_limits["min_date"].iloc[0].date()
+max_date = date_limits["max_date"].iloc[0].date()
 
 start_date = st.sidebar.date_input(
     "Start Date",
@@ -191,7 +166,6 @@ start_date = st.sidebar.date_input(
     max_value=max_date
 )
 
-
 end_date = st.sidebar.date_input(
     "End Date",
     value=max_date,
@@ -199,132 +173,124 @@ end_date = st.sidebar.date_input(
     max_value=max_date
 )
 
-
 if start_date > end_date:
-
     st.error("Start date cannot be after end date.")
     st.stop()
 
 
-# Retrieve actual service areas
-
-areas = run_query("""
+area_data = run_query("""
     SELECT DISTINCT area_name
     FROM dim_area
     ORDER BY area_name
 """)
 
-
 area_options = (
     ["All Areas"]
-    + areas["area_name"].dropna().tolist()
+    + area_data["area_name"].dropna().tolist()
 )
 
-
-area = st.sidebar.selectbox(
+selected_area = st.sidebar.selectbox(
     "Service Area",
     area_options
 )
 
 
-# Retrieve actual fault categories
-
-issues = run_query("""
+issue_data = run_query("""
     SELECT DISTINCT issue_standard
     FROM dim_issue
     WHERE is_fault = TRUE
     ORDER BY issue_standard
 """)
 
-
 issue_options = (
     ["All Issues"]
-    + issues["issue_standard"].dropna().tolist()
+    + issue_data["issue_standard"].dropna().tolist()
 )
 
-
-issue = st.sidebar.selectbox(
+selected_issue = st.sidebar.selectbox(
     "Issue Category",
     issue_options
 )
 
+trend_frequency = st.sidebar.radio(
+    "Trend Frequency",
+    ["Daily", "Weekly", "Monthly"]
+)
 
 st.sidebar.divider()
 
 st.sidebar.info(
-    "Data source: Review warehouse\n\n"
-    "Development version"
+    "Development version connected to the review warehouse."
 )
 
 
-# ==================================================
+# ==========================================================
 # 5. DASHBOARD HEADER
-# ==================================================
+# ==========================================================
 
 st.html(f"""
 <div class="dashboard-header">
-
     <div class="dashboard-title">
-        TARANG BROADBAND
+        Tarang Broadband
     </div>
-
     <div class="dashboard-subtitle">
-        Customer Complaints &amp; Service Performance
+        Customer Experience & Service Performance Dashboard
     </div>
-
     <div class="dashboard-period">
-        Selected reporting period:
+        Reporting period:
         {start_date.strftime('%d %B %Y')}
         -
         {end_date.strftime('%d %B %Y')}
     </div>
-
 </div>
 """)
 
-
 st.info(
-    "Development preview: complaint figures are "
-    "provisional until cross-channel deduplication "
-    "and final measure definitions are completed."
+    "Development version: cross-channel deduplication "
+    "and final business measure definitions are pending."
 )
 
 
-# ==================================================
-# 6. BUILD DYNAMIC SQL FILTERS
-# ==================================================
+# ==========================================================
+# 6. DYNAMIC SQL FILTERS
+# ==========================================================
 
-conditions = [
-    "day BETWEEN ? AND ?"
-]
+conditions = ["day BETWEEN ? AND ?"]
+params = [start_date, end_date]
 
-params = [
-    start_date,
-    end_date
-]
+backlog_conditions = ["day = ?"]
+backlog_params = [end_date]
 
-
-if area != "All Areas":
+if selected_area != "All Areas":
 
     conditions.append("area_name = ?")
-    params.append(area)
+    params.append(selected_area)
+
+    backlog_conditions.append("area_name = ?")
+    backlog_params.append(selected_area)
 
 
-if issue != "All Issues":
+if selected_issue != "All Issues":
 
     conditions.append("issue_standard = ?")
-    params.append(issue)
+    params.append(selected_issue)
+
+    backlog_conditions.append("issue_standard = ?")
+    backlog_params.append(selected_issue)
 
 
 where_clause = " AND ".join(conditions)
 
+backlog_where_clause = " AND ".join(
+    backlog_conditions
+)
 
-# ==================================================
-# 7. RETRIEVE DAILY COMPLAINT DATA
-# ==================================================
 
-daily_data = run_query(
-    f"""
+# ==========================================================
+# 7. DAILY COMPLAINT DATA
+# ==========================================================
+
+daily_data = run_query(f"""
     SELECT
         day,
         SUM(tickets_opened) AS opened,
@@ -333,12 +299,8 @@ daily_data = run_query(
     WHERE {where_clause}
     GROUP BY day
     ORDER BY day
-    """,
-    params
-)
+""", params)
 
-
-# Create a complete date range
 
 all_days = pd.DataFrame({
     "day": pd.date_range(
@@ -347,18 +309,15 @@ all_days = pd.DataFrame({
     )
 })
 
-
 daily_data["day"] = pd.to_datetime(
     daily_data["day"]
 )
-
 
 daily_data = all_days.merge(
     daily_data,
     on="day",
     how="left"
 )
-
 
 daily_data[["opened", "closed"]] = (
     daily_data[["opened", "closed"]]
@@ -367,59 +326,63 @@ daily_data[["opened", "closed"]] = (
 )
 
 
-# ==================================================
-# 8. CALCULATE PROVISIONAL KPI VALUES
-# ==================================================
+# ==========================================================
+# 8. DYNAMIC BACKLOG
+# ==========================================================
+
+backlog_result = run_query(f"""
+    SELECT
+        COALESCE(
+            SUM(open_at_end_of_day), 0
+        ) AS backlog
+    FROM daily_backlog
+    WHERE {backlog_where_clause}
+""", backlog_params)
+
+open_backlog = int(
+    backlog_result["backlog"].iloc[0]
+)
+
+
+backlog_data = run_query(f"""
+    SELECT
+        day,
+        SUM(open_at_end_of_day) AS backlog
+    FROM daily_backlog
+    WHERE {where_clause}
+    GROUP BY day
+    ORDER BY day
+""", params)
+
+backlog_data["day"] = pd.to_datetime(
+    backlog_data["day"]
+)
+
+backlog_data = all_days.merge(
+    backlog_data,
+    on="day",
+    how="left"
+)
+
+backlog_data["backlog"] = (
+    backlog_data["backlog"]
+    .fillna(0)
+    .astype(int)
+)
+
+
+# ==========================================================
+# 9. KPI CALCULATIONS
+# ==========================================================
 
 total_complaints = int(
     daily_data["opened"].sum()
 )
 
-
 closed_complaints = int(
     daily_data["closed"].sum()
 )
 
-
-# Overall backlog on the selected end date.
-# Area/category backlog is awaiting warehouse changes.
-
-backlog = run_query(
-    """
-    SELECT open_at_end_of_day
-    FROM daily_backlog
-    WHERE day = ?
-    """,
-    [end_date]
-)
-
-
-if (
-    area == "All Areas"
-    and issue == "All Issues"
-    and not backlog.empty
-):
-
-    backlog_value = (
-        f"{int(backlog['open_at_end_of_day'].iloc[0]):,}"
-    )
-
-    backlog_description = (
-        "Outstanding at selected end date"
-    )
-
-else:
-
-    backlog_value = "—"
-
-    backlog_description = (
-        "Filtered backlog awaiting warehouse update"
-    )
-
-
-# ==================================================
-# 9. REUSABLE KPI CARD FUNCTION
-# ==================================================
 
 def kpi_card(
     icon,
@@ -431,7 +394,7 @@ def kpi_card(
 
     st.html(f"""
     <div class="kpi-card"
-         style="border-left-color: {color};">
+         style="border-left-color:{color}">
 
         <div class="kpi-icon">
             {icon}
@@ -453,10 +416,6 @@ def kpi_card(
     """)
 
 
-# ==================================================
-# 10. KEY PERFORMANCE INDICATORS
-# ==================================================
-
 st.html("""
 <div class="section-title">
     Key Performance Indicators
@@ -466,180 +425,361 @@ st.html("""
 
 col1, col2, col3 = st.columns(3)
 
-
 with col1:
-
     kpi_card(
         "📋",
-        "Total Complaints",
+        "Opened Complaints",
         f"{total_complaints:,}",
-        "Fault records opened in selected period",
+        "Fault complaints created during selected period",
         "#247BA0"
     )
 
-
 with col2:
-
     kpi_card(
         "✓",
         "Closed Complaints",
         f"{closed_complaints:,}",
-        "Fault records closed in selected period",
+        "Fault complaints closed during selected period",
         "#159A80"
     )
 
-
 with col3:
-
     kpi_card(
         "⏳",
         "Open Backlog",
-        backlog_value,
-        backlog_description,
+        f"{open_backlog:,}",
+        "Outstanding complaints at selected end date",
         "#E5A34D"
     )
 
 
+st.write("")
+
 col4, col5, col6 = st.columns(3)
 
-
 with col4:
-
     kpi_card(
         "🕒",
         "Median Closure Time",
         "—",
-        "Awaiting measure integration",
+        "Awaiting central measure module",
         "#6366F1"
     )
 
-
 with col5:
-
     kpi_card(
         "📈",
         "90th Percentile Closure Time",
         "—",
-        "Awaiting measure integration",
+        "Awaiting central measure module",
         "#8B5CF6"
     )
 
-
 with col6:
-
     kpi_card(
         "🎯",
         "Closed Within Time Allowed",
         "—",
-        "Awaiting agreed target measure",
+        "Awaiting agreed SLA measure",
         "#159A80"
     )
 
 
-# ==================================================
-# 11. DAILY COMPLAINT TRENDS
-# ==================================================
+# ==========================================================
+# 10. TREND FREQUENCY
+# ==========================================================
 
-st.html("""
-<div class="section-title">
-    Daily Complaint Trends
-</div>
-""")
+trend_data = daily_data.copy()
+
+backlog_trend = backlog_data.copy()
 
 
-with st.container(border=True):
+def add_period(data, frequency):
 
-    st.subheader("Opened and Closed Complaints")
+    data = data.copy()
 
-    st.caption(
-        "Daily complaint activity within "
-        "the selected reporting period."
-    )
+    if frequency == "Weekly":
 
-    chart_data = daily_data.rename(
-        columns={
-            "opened": "Opened Complaints",
-            "closed": "Closed Complaints"
-        }
-    )
-
-    st.line_chart(
-        chart_data,
-        x="day",
-        y=[
-            "Opened Complaints",
-            "Closed Complaints"
-        ],
-        color=[
-            "#247BA0",
-            "#159A80"
-        ],
-        height=350
-    )
-
-
-# ==================================================
-# 12. OPEN BACKLOG TREND
-# ==================================================
-
-st.html("""
-<div class="section-title">
-    Open Backlog Trend
-</div>
-""")
-
-
-with st.container(border=True):
-
-    if (
-        area == "All Areas"
-        and issue == "All Issues"
-    ):
-
-        backlog_data = run_query(
-            """
-            SELECT
-                day,
-                open_at_end_of_day
-            FROM daily_backlog
-            WHERE day BETWEEN ? AND ?
-            ORDER BY day
-            """,
-            [start_date, end_date]
+        data["period"] = (
+            data["day"]
+            .dt.to_period("W-SUN")
+            .dt.start_time
         )
 
-        backlog_data = backlog_data.rename(
-            columns={
-                "open_at_end_of_day":
-                "Outstanding Complaints"
-            }
-        )
+    elif frequency == "Monthly":
 
-        st.line_chart(
-            backlog_data,
-            x="day",
-            y="Outstanding Complaints",
-            color="#E5A34D",
-            height=300
-        )
-
-        st.caption(
-            "Outstanding fault tickets "
-            "at the end of each day."
+        data["period"] = (
+            data["day"]
+            .dt.to_period("M")
+            .dt.start_time
         )
 
     else:
 
+        data["period"] = data["day"]
+
+    return data
+
+
+trend_data = add_period(
+    trend_data,
+    trend_frequency
+)
+
+backlog_trend = add_period(
+    backlog_trend,
+    trend_frequency
+)
+
+
+trend_data = (
+    trend_data
+    .groupby("period", as_index=False)
+    [["opened", "closed"]]
+    .sum()
+)
+
+
+# Backlog is a snapshot, not a cumulative sum.
+# Use the final available day of each period.
+
+backlog_trend = (
+    backlog_trend
+    .sort_values("day")
+    .groupby("period", as_index=False)
+    .tail(1)
+    .sort_values("period")
+)
+
+
+# ==========================================================
+# 11. COMPLAINT TREND CHART
+# ==========================================================
+
+st.html("""
+<div class="section-title">
+    Complaint Trends
+</div>
+""")
+
+
+with st.container(border=True):
+
+    st.subheader(
+        f"{trend_frequency} Opened and Closed Complaints"
+    )
+
+    st.caption(
+        "Complaint activity during the selected reporting period."
+    )
+
+    chart_data = trend_data.rename(columns={
+        "opened": "Opened Complaints",
+        "closed": "Closed Complaints"
+    })
+
+    chart_data = chart_data.melt(
+        id_vars="period",
+        var_name="Measure",
+        value_name="Complaints"
+    )
+
+    complaint_chart = (
+        alt.Chart(chart_data)
+        .mark_line(
+            point=True,
+            strokeWidth=2.5
+        )
+        .encode(
+            x=alt.X(
+                "period:T",
+                title="Reporting Period"
+            ),
+            y=alt.Y(
+                "Complaints:Q",
+                title="Number of Complaints",
+                scale=alt.Scale(zero=True),
+                axis=alt.Axis(format=",d")
+            ),
+            color=alt.Color(
+                "Measure:N",
+                scale=alt.Scale(
+                    domain=[
+                        "Opened Complaints",
+                        "Closed Complaints"
+                    ],
+                    range=[
+                        "#247BA0",
+                        "#159A80"
+                    ]
+                ),
+                legend=alt.Legend(
+                    title=None,
+                    orient="top"
+                )
+            ),
+            tooltip=[
+                alt.Tooltip(
+                    "period:T",
+                    title="Period Start",
+                    format="%d %b %Y"
+                ),
+                alt.Tooltip("Measure:N"),
+                alt.Tooltip(
+                    "Complaints:Q",
+                    format=",d"
+                )
+            ]
+        )
+        .properties(height=350)
+    )
+
+    st.altair_chart(
+        complaint_chart,
+        width="stretch"
+    )
+
+
+# ==========================================================
+# 12. DYNAMIC BACKLOG TREND
+# ==========================================================
+
+with st.container(border=True):
+
+    st.subheader(
+        f"{trend_frequency} Outstanding Backlog"
+    )
+
+    st.caption(
+        "Outstanding complaints on the final selected "
+        "day of each reporting period."
+    )
+
+    backlog_chart = (
+        alt.Chart(backlog_trend)
+        .mark_area(
+            color="#E5A34D",
+            opacity=0.20,
+            line={
+                "color": "#D97706",
+                "strokeWidth": 2.5
+            },
+            point=True
+        )
+        .encode(
+            x=alt.X(
+                "day:T",
+                title="Reporting Date"
+            ),
+            y=alt.Y(
+                "backlog:Q",
+                title="Outstanding Complaints",
+                scale=alt.Scale(zero=True),
+                axis=alt.Axis(format=",d")
+            ),
+            tooltip=[
+                alt.Tooltip(
+                    "day:T",
+                    title="Snapshot Date",
+                    format="%d %b %Y"
+                ),
+                alt.Tooltip(
+                    "backlog:Q",
+                    title="Open Backlog",
+                    format=",d"
+                )
+            ]
+        )
+        .properties(height=300)
+    )
+
+    st.altair_chart(
+        backlog_chart,
+        width="stretch"
+    )
+
+
+# ==========================================================
+# 13. REUSABLE HORIZONTAL BAR CHART
+# ==========================================================
+
+def horizontal_bar_chart(
+    data,
+    category,
+    category_title,
+    color
+):
+
+    if data.empty:
+
         st.info(
-            "Filtered backlog trends will be "
-            "available after the warehouse "
-            "supports area and issue granularity."
+            "No complaints found for the selected filters."
         )
 
+        return
 
-# ==================================================
-# 13. COMPLAINT DISTRIBUTION
-# ==================================================
+    bars = (
+        alt.Chart(data)
+        .mark_bar(
+            color=color,
+            cornerRadiusEnd=4,
+            size=22
+        )
+        .encode(
+            y=alt.Y(
+                f"{category}:N",
+                sort="-x",
+                title=None,
+                axis=alt.Axis(
+                    labelLimit=300
+                )
+            ),
+            x=alt.X(
+                "complaints:Q",
+                title="Opened Complaints",
+                axis=alt.Axis(format=",d"),
+                scale=alt.Scale(zero=True)
+            ),
+            tooltip=[
+                alt.Tooltip(
+                    f"{category}:N",
+                    title=category_title
+                ),
+                alt.Tooltip(
+                    "complaints:Q",
+                    title="Complaints",
+                    format=",d"
+                )
+            ]
+        )
+    )
+
+    labels = bars.mark_text(
+        align="left",
+        dx=5,
+        color="#173B59"
+    ).encode(
+        text=alt.Text(
+            "complaints:Q",
+            format=",d"
+        )
+    )
+
+    chart = (
+        bars + labels
+    ).properties(
+        height=max(100, len(data) * 34)
+    )
+
+    st.altair_chart(
+        chart,
+        width="stretch"
+    )
+
+
+# ==========================================================
+# 14. COMPLAINT DISTRIBUTION
+# ==========================================================
 
 st.html("""
 <div class="section-title">
@@ -648,103 +788,73 @@ st.html("""
 """)
 
 
+issue_distribution = run_query(f"""
+    SELECT
+        issue_standard,
+        SUM(tickets_opened) AS complaints
+    FROM daily_tickets
+    WHERE {where_clause}
+    GROUP BY issue_standard
+    HAVING SUM(tickets_opened) > 0
+    ORDER BY complaints DESC
+""", params)
+
+
+area_distribution = run_query(f"""
+    SELECT
+        area_name,
+        SUM(tickets_opened) AS complaints
+    FROM daily_tickets
+    WHERE {where_clause}
+    GROUP BY area_name
+    HAVING SUM(tickets_opened) > 0
+    ORDER BY complaints DESC
+    LIMIT 10
+""", params)
+
+
 left, right = st.columns(2)
-
-
-# Complaint distribution by issue
 
 with left:
 
     with st.container(border=True):
 
-        st.subheader("Complaints by Issue Category")
+        st.subheader("Complaints by Issue")
 
-        issue_data = run_query(
-            f"""
-            SELECT
-                issue_standard,
-                SUM(tickets_opened) AS complaints
-            FROM daily_tickets
-            WHERE {where_clause}
-            GROUP BY issue_standard
-            HAVING SUM(tickets_opened) > 0
-            ORDER BY complaints DESC
-            """,
-            params
+        horizontal_bar_chart(
+            issue_distribution,
+            "issue_standard",
+            "Issue Category",
+            "#247BA0"
         )
 
-        if issue_data.empty:
-
-            st.info(
-                "No complaints match the filters."
-            )
-
-        else:
-
-            st.bar_chart(
-                issue_data,
-                x="issue_standard",
-                y="complaints",
-                color="#247BA0",
-                horizontal=True,
-                height=350
-            )
-
-
-# Complaint distribution by area
 
 with right:
 
     with st.container(border=True):
 
-        st.subheader("Top 10 Areas by Complaint Volume")
+        st.subheader("Top 10 Service Areas")
 
-        area_data = run_query(
-            f"""
-            SELECT
-                area_name,
-                SUM(tickets_opened) AS complaints
-            FROM daily_tickets
-            WHERE {where_clause}
-            GROUP BY area_name
-            HAVING SUM(tickets_opened) > 0
-            ORDER BY complaints DESC
-            LIMIT 10
-            """,
-            params
+        horizontal_bar_chart(
+            area_distribution,
+            "area_name",
+            "Service Area",
+            "#159A80"
         )
 
-        if area_data.empty:
 
-            st.info(
-                "No complaints match the filters."
-            )
-
-        else:
-
-            st.bar_chart(
-                area_data,
-                x="area_name",
-                y="complaints",
-                color="#159A80",
-                horizontal=True,
-                height=350
-            )
-
-
-# ==================================================
-# 14. AREA COMPLAINT VOLUME RANKING
-# ==================================================
+# ==========================================================
+# 15. RANKED SERVICE AREA TABLE
+# ==========================================================
 
 st.html("""
 <div class="section-title">
-    Area Complaint Volume Ranking
+    Service Area Ranking
 </div>
 """)
 
 
-ranking = run_query(
-    f"""
+ranking = run_query(f"""
     SELECT
         area_name AS area,
         SUM(tickets_opened) AS opened,
@@ -753,10 +863,35 @@ ranking = run_query(
     WHERE {where_clause}
     GROUP BY area_name
     ORDER BY opened DESC, area_name
-    """,
-    params
+""", params)
+
+
+area_backlog = run_query(f"""
+    SELECT
+        area_name AS area,
+        SUM(open_at_end_of_day) AS backlog
+    FROM daily_backlog
+    WHERE {backlog_where_clause}
+    GROUP BY area_name
+""", backlog_params)
+
+
+ranking = ranking.merge(
+    area_backlog,
+    on="area",
+    how="outer"
 )
 
+ranking[["opened", "closed", "backlog"]] = (
+    ranking[["opened", "closed", "backlog"]]
+    .fillna(0)
+    .astype(int)
+)
+
+ranking = ranking.sort_values(
+    ["opened", "area"],
+    ascending=[False, True]
+).reset_index(drop=True)
 
 ranking.insert(
     0,
@@ -764,40 +899,59 @@ ranking.insert(
     range(1, len(ranking) + 1)
 )
 
-
-ranking = ranking.rename(
-    columns={
-        "area": "Service Area",
-        "opened": "Opened Complaints",
-        "closed": "Closed Complaints"
-    }
-)
+ranking = ranking.rename(columns={
+    "area": "Service Area",
+    "opened": "Opened Complaints",
+    "closed": "Closed Complaints",
+    "backlog": "Open Backlog"
+})
 
 
-st.dataframe(
-    ranking,
-    hide_index=True,
-    width="stretch"
-)
+with st.container(border=True):
+
+    st.subheader("Service Areas by Complaint Volume")
+
+    st.caption(
+        "Ranked by opened complaint volume. "
+        "Repeat complaint ranking will be integrated "
+        "after the repeat measure is available."
+    )
+
+    st.dataframe(
+        ranking,
+        hide_index=True,
+        width="stretch",
+        column_config={
+            "Rank": st.column_config.NumberColumn(
+                format="%d"
+            ),
+            "Opened Complaints":
+                st.column_config.NumberColumn(
+                    format="localized"
+                ),
+            "Closed Complaints":
+                st.column_config.NumberColumn(
+                    format="localized"
+                ),
+            "Open Backlog":
+                st.column_config.NumberColumn(
+                    format="localized"
+                )
+        }
+    )
 
 
-st.caption(
-    "Ranking by complaint volume only. "
-    "The final repeat complaint ranking "
-    "will be integrated separately."
-)
-
-
-# ==================================================
-# 15. DASHBOARD FOOTER
-# ==================================================
+# ==========================================================
+# 16. FOOTER
+# ==========================================================
 
 st.divider()
 
-
 st.html("""
 <div class="footer">
-    Tarang Broadband | CivicPulse Analytics |
-    Team 3 | Development Version
+    CivicPulse Analytics Project |
+    Tarang Broadband |
+    Team 3 |
+    Development Version 6.0
 </div>
 """)
