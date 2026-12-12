@@ -5,24 +5,59 @@ is_fault = TRUE) and takes an open DuckDB connection.
 """
 
 
+def _filters(area, issue):
+    """Extra WHERE clauses and parameters for the optional area and issue filters."""
+    sql, params = "", []
+    if area:
+        sql += " AND area_name = ?"
+        params.append(area)
+    if issue:
+        sql += " AND issue_standard = ?"
+        params.append(issue)
+    return sql, params
+
+
 def volume(con, start, end, area=None, issue=None):
     """Number of fault tickets opened between start and end (by created date)."""
-    ...
+    extra, params = _filters(area, issue)
+    return con.execute(
+        "SELECT count(*) FROM fact_tickets WHERE is_fault"
+        " AND CAST(created_at AS DATE) BETWEEN ? AND ?" + extra,
+        [start, end] + params,
+    ).fetchone()[0]
 
 
 def median_hours_to_close(con, start, end, area=None, issue=None):
     """Median of hours_to_close for fault tickets closed in the period."""
-    ...
+    extra, params = _filters(area, issue)
+    return con.execute(
+        "SELECT median(hours_to_close) FROM fact_tickets WHERE is_fault"
+        " AND closed_at IS NOT NULL"
+        " AND CAST(closed_at AS DATE) BETWEEN ? AND ?" + extra,
+        [start, end] + params,
+    ).fetchone()[0]
 
 
 def p90_hours_to_close(con, start, end, area=None, issue=None):
     """90th percentile of hours_to_close for fault tickets closed in the period."""
-    ...
+    extra, params = _filters(area, issue)
+    return con.execute(
+        "SELECT quantile_cont(hours_to_close, 0.9) FROM fact_tickets WHERE is_fault"
+        " AND closed_at IS NOT NULL"
+        " AND CAST(closed_at AS DATE) BETWEEN ? AND ?" + extra,
+        [start, end] + params,
+    ).fetchone()[0]
 
 
 def open_backlog(con, day, area=None, issue=None):
     """Fault tickets created on or before `day` and not closed by the end of it."""
-    ...
+    extra, params = _filters(area, issue)
+    return con.execute(
+        "SELECT count(*) FROM fact_tickets WHERE is_fault"
+        " AND CAST(created_at AS DATE) <= ?"
+        " AND (closed_at IS NULL OR CAST(closed_at AS DATE) > ?)" + extra,
+        [day, day] + params,
+    ).fetchone()[0]
 
 
 def share_closed_within_allowed(con, start, end, area=None, issue=None):
