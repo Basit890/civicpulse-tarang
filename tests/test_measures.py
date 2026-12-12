@@ -45,3 +45,15 @@ def test_open_backlog_counts_faults_not_closed_yet():
     assert measures.open_backlog(make_con(), "2026-01-04") == 1
     # on 2026-01-31: only T4 never closed -> 1 (T5 is BILLING, excluded)
     assert measures.open_backlog(make_con(), "2026-01-31") == 1
+
+
+def test_share_closed_within_allowed():
+    con = make_con()
+    con.execute("ALTER TABLE fact_tickets ADD COLUMN customer_type VARCHAR")
+    con.execute("UPDATE fact_tickets SET customer_type = 'HOME'")
+    con.execute("UPDATE fact_tickets SET customer_type = 'BUSINESS' WHERE ticket_id = 'T2'")
+    con.execute("UPDATE fact_tickets SET customer_type = 'UNKNOWN' WHERE ticket_id = 'T3'")
+    con.execute("""CREATE TABLE dim_issue AS SELECT * FROM (VALUES
+        ('NO INTERNET', 24, 3), ('SLOW SPEED', 48, 8)) AS t(issue_standard, home_hours_allowed, business_hours_allowed)""")
+    # T1: home, 2h <= 24 -> within. T2: business, 4h > 3 -> late. T3 unknown plan: excluded.
+    assert measures.share_closed_within_allowed(con, "2026-01-01", "2026-01-31") == 0.5

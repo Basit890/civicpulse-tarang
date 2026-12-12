@@ -64,5 +64,17 @@ def share_closed_within_allowed(con, start, end, area=None, issue=None):
     """Share of closed fault tickets whose hours_to_close is within the hours allowed
     for their issue and customer type (HOME or BUSINESS).
     OPEN ASSUMPTIONS: UNKNOWN plan is excluded; BUSINESS_HRS is treated as a plain deadline.
+    Returns a fraction between 0 and 1, or None if no ticket qualifies.
     """
-    ...
+    extra, params = _filters(area, issue)
+    extra = extra.replace("area_name", "f.area_name").replace("issue_standard", "f.issue_standard")
+    return con.execute(
+        "SELECT avg(CASE WHEN f.hours_to_close <= CASE f.customer_type"
+        " WHEN 'HOME' THEN d.home_hours_allowed ELSE d.business_hours_allowed END"
+        " THEN 1.0 ELSE 0.0 END)"
+        " FROM fact_tickets f JOIN dim_issue d ON d.issue_standard = f.issue_standard"
+        " WHERE f.is_fault AND f.closed_at IS NOT NULL"
+        " AND f.customer_type IN ('HOME','BUSINESS')"
+        " AND CAST(f.closed_at AS DATE) BETWEEN ? AND ?" + extra,
+        [start, end] + params,
+    ).fetchone()[0]
