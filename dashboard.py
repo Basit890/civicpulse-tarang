@@ -2,13 +2,14 @@
 # ============================================================
 # CIVICPULSE - TARANG BROADBAND
 # Customer Complaint Analytics Dashboard
-# Development Version 7.3
+# Development Version 8.0
 # ============================================================
 
 import streamlit as st
 import duckdb
 import pandas as pd
 import altair as alt
+from metrics import measures
 
 from pathlib import Path
 
@@ -336,7 +337,7 @@ st.sidebar.caption(
 )
 
 st.sidebar.caption(
-    "Development Version 7.3"
+    "Development Version 8.0"
 )
 
 
@@ -511,25 +512,7 @@ daily_data[["opened", "closed"]] = (
 # 8.1. Backlog at the end of the reporting period
 # ------------------------------------------------------------
 
-backlog_result = run_query(
-    f"""
-    SELECT
-        COALESCE(
-            SUM(open_at_end_of_day),
-            0
-        ) AS backlog
 
-    FROM daily_backlog
-
-    WHERE {backlog_where_clause}
-    """,
-    backlog_params
-)
-
-
-open_backlog = int(
-    backlog_result.loc[0, "backlog"]
-)
 
 
 # ------------------------------------------------------------
@@ -577,9 +560,33 @@ backlog_data["backlog"] = (
 # 9. KEY PERFORMANCE INDICATORS
 # ============================================================
 
-total_complaints = int(
-    daily_data["opened"].sum()
+@st.cache_data(ttl=300, max_entries=128, show_spinner=False)
+def calculate_measures(start, end, area, issue, db_version):
+    with duckdb.connect(str(DB_PATH), read_only=True) as con:
+        return {
+            "volume": measures.volume(con, start, end, area, issue),
+            "median": measures.median_hours_to_close(con, start, end, area, issue),
+            "p90": measures.p90_hours_to_close(con, start, end, area, issue),
+            "backlog": measures.open_backlog(con, end, area, issue),
+            "sla": measures.share_closed_within_allowed(con, start, end, area, issue)
+        }
+
+
+measure_results = calculate_measures(
+    start_date,
+    end_date,
+    None if selected_area == "All Areas" else selected_area,
+    None if selected_issue == "All Issues" else selected_issue,
+    DB_PATH.stat().st_mtime_ns
 )
+
+total_complaints = measure_results["volume"]
+open_backlog = measure_results["backlog"]
+median_hours = measure_results["median"]
+p90_hours = measure_results["p90"]
+sla_share = measure_results["sla"]
+
+
 
 closed_complaints = int(
     daily_data["closed"].sum()
@@ -665,8 +672,8 @@ with col4:
     kpi_card(
         "⏱️",
         "Median Time to Close",
-        "—",
-        "Pending central measure implementation"
+        f"{median_hours:.2f} h" if median_hours is not None else "N/A",
+        "Median elapsed hours for complaints closed in the selected period"
     )
 
 
@@ -675,8 +682,8 @@ with col5:
     kpi_card(
         "📈",
         "90th Percentile Time to Close",
-        "—",
-        "Pending central measure implementation"
+        f"{p90_hours:.2f} h" if p90_hours is not None else "N/A",
+        "90th percentile of elapsed closure time"
     )
 
 
@@ -685,8 +692,8 @@ with col6:
     kpi_card(
         "🎯",
         "Closed Within Allowed Time",
-        "—",
-        "Pending SLA measure implementation"
+        f"{sla_share:.1%}" if sla_share is not None else "N/A",
+        "Provisional SLA result; unknown plans excluded"
     )
 
 
@@ -1351,7 +1358,7 @@ st.html("""
 
     Customer Complaint Analytics Dashboard<br>
 
-    Team 3 | Development Version 7.3
+    Team 3 | Development Version 8.0
 
 </div>
 """)
