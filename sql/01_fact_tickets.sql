@@ -22,7 +22,8 @@ SELECT
     created_at,
     closed_at,
     upper(trim(STATE))              AS state,
-    AREA                            AS area_name,
+    coalesce((SELECT standard_area FROM area_alias WHERE raw_area = AREA), AREA) AS area_name,
+    AREA                            AS area_raw,
     ISSUE_STANDARD                  AS issue_standard,
     ISSUE_STANDARD IN (SELECT upper(trim(ISSUE))
         FROM read_csv('data/raw/TB_tickets_targets.csv')) AS is_fault,
