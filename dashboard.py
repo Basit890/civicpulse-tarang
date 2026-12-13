@@ -2,7 +2,7 @@
 # ============================================================
 # CIVICPULSE - TARANG BROADBAND
 # Customer Complaint Analytics Dashboard
-# Development Version 7.1
+# Development Version 7.3
 # ============================================================
 
 import streamlit as st
@@ -33,7 +33,7 @@ st.html("""
 <style>
 
 .stApp {
-    background-color: #F4F7FB;
+    background-color: var(--background-color);
 }
 
 .block-container {
@@ -43,11 +43,11 @@ st.html("""
 }
 
 [data-testid="stSidebar"] {
-    background-color: #E8EFF7;
+    background-color: var(--secondary-background-color);
 }
 
 [data-testid="stSidebar"] label {
-    color: #142D49;
+    color: var(--text-color);
     font-weight: 600;
 }
 
@@ -81,7 +81,7 @@ st.html("""
 }
 
 .section-title {
-    color: #142D49;
+    color: var(--text-color);
     font-size: 23px;
     font-weight: 700;
     margin-top: 25px;
@@ -89,7 +89,7 @@ st.html("""
 }
 
 .kpi-card {
-    background-color: white;
+    background-color: var(--secondary-background-color);
     padding: 22px;
     border-radius: 12px;
     border-left: 5px solid #247BA0;
@@ -103,13 +103,13 @@ st.html("""
 }
 
 .kpi-label {
-    color: #64748B;
+    color: var(--text-color);
     font-size: 14px;
     font-weight: 600;
 }
 
 .kpi-value {
-    color: #142D49;
+    color: var(--text-color);
     font-size: 34px;
     font-weight: 700;
     margin-top: 8px;
@@ -117,15 +117,36 @@ st.html("""
 }
 
 .kpi-description {
-    color: #64748B;
+    color: var(--text-color);
     font-size: 12px;
 }
 
 .dashboard-footer {
-    color: #64748B;
+    color: var(--text-color);
     font-size: 12px;
     text-align: center;
     padding: 25px;
+}
+
+
+[data-testid="stCaptionContainer"] p {
+    color: var(--text-color) !important;
+    opacity: 1 !important;
+    font-size: 14px !important;
+}
+
+.kpi-card {
+    border-top: 1px solid rgba(128,128,128,0.25);
+    border-right: 1px solid rgba(128,128,128,0.25);
+    border-bottom: 1px solid rgba(128,128,128,0.25);
+}
+
+
+[data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] p,
+[data-testid="stCaptionContainer"] span {
+    color: var(--text-color, inherit) !important;
+    opacity: 1 !important;
 }
 
 </style>
@@ -315,7 +336,7 @@ st.sidebar.caption(
 )
 
 st.sidebar.caption(
-    "Development Version 7.1"
+    "Development Version 7.3"
 )
 
 
@@ -619,7 +640,7 @@ with col2:
         "✅",
         "Closed Complaints",
         f"{closed_complaints:,}",
-        "Complaints closed during the selected period"
+        "Complaints closed within the selected period, by closing date"
     )
 
 
@@ -1072,7 +1093,9 @@ def horizontal_bar_chart(
         bars.mark_text(
             align="left",
             dx=5,
-            color="#142D49"
+            color="#777777",
+            fontSize=12,
+            fontWeight="bold"
         )
 
         .encode(
@@ -1328,7 +1351,7 @@ st.html("""
 
     Customer Complaint Analytics Dashboard<br>
 
-    Team 3 | Development Version 7.1
+    Team 3 | Development Version 7.3
 
 </div>
 """)
