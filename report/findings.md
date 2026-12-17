@@ -1,7 +1,7 @@
-﻿# TARANG BROADBAND PRIVATE LIMITED
+# TARANG BROADBAND PRIVATE LIMITED
 
-Registered Office: 3rd Floor, Infopark Road, Kakkanad, Kochi 682030  
-Customer care: 0484-XXXXXXX  
+Registered Office: 3rd Floor, Infopark Road, Kakkanad, Kochi 682030
+Customer care: 0484-XXXXXXX
 CIN: UXXXXXKL20XXPTCXXXXXX
 
 ---
