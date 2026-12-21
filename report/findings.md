@@ -15,10 +15,17 @@ CIN: UXXXXXKL20XXPTCXXXXXX
 | Project | CivicPulse - Service Analytics Platform |
 | Release | 1.0 |
 | Prepared by | Shakera Zia |
-| Version | 0.1 |
-| Status | Provisional baseline - pending review |
+| Version | 0.2 |
+| Status | Provisional baseline - pending central deduplication |
 
 ## 1. Executive Summary
+
+**Provisional reporting status:** All repeat complaint
+figures, rankings and estimated savings in this report
+are based on report-level deduplication. Central warehouse
+deduplication is pending integration. The report and its
+charts must be regenerated and reconciled with the
+dashboard after that change is merged.
 
 Cherthala, Aluva, Kayamkulam, Ollur and Fort Kochi
 produce the highest numbers of repeat complaints,
@@ -45,6 +52,15 @@ receipt and integration of the NOC outage log.
 The analysis covers twelve months of fault tickets
 from November 2025 to October 2026. Installation
 and billing tickets are excluded.
+
+For operational reporting, closure date is the
+proposed reporting basis for SLA compliance and
+resolution-time measures, pending mentor or client
+confirmation. Complaint volume and repeat trends
+remain based on complaint creation date.
+
+The monthly operational report must be checked
+against this convention before final acceptance.
 
 | Indicator | Result |
 |---|---:|
@@ -244,6 +260,13 @@ under alternative visit conversion assumptions.
 The 50% scenario is illustrative and is not
 an empirically established conversion rate.
 
+The estimation rule is defined in this section
+and supported by the reporting scenario calculations.
+The project team must obtain confirmation from
+Anoop Menon through the authorized communication
+channel before adopting a conversion rate as an
+agreed operational measure.
+
 Actual technician visit records are required
 before these estimates can be used as confirmed
 budget savings.
@@ -310,7 +333,7 @@ and verified technician visits linked to repeats.
 
 | Limitation | Implication |
 |---|---|
-| Duplicate ticket records | A provisional report-level canonical view removes 400 additional fault records sharing ticket IDs. Permanent warehouse implementation requires team agreement. |
+| Duplicate ticket records | A provisional report-level canonical view removes 400 additional fault records sharing ticket IDs. Central warehouse deduplication is pending integration. All affected figures must be regenerated and reconciled after merging. |
 | Missing customer identifiers | 485 unique fault tickets cannot be reliably linked to earlier complaints and are excluded from repeat classification. |
 | Historical coverage | Complaint history before November 2025 is unavailable. |
 | Issue-group mapping | Standardized issue categories are used as provisional issue groups. |
@@ -318,11 +341,11 @@ and verified technician visits linked to repeats.
 | Incomplete follow-up | 541 otherwise eligible resolutions lack a complete seven-day observation period and are excluded from FTR. |
 | Missing identifiers in resolutions | 442 resolved tickets are excluded from FTR because usable customer identifiers are unavailable. |
 | Technician visit records | Actual visit savings cannot be measured directly. |
-| Outage records | The baseline includes outage-associated tickets. Outage-excluded results remain pending. |
+| Outage records | The baseline includes outage-associated tickets. Outage-adjusted measures remain pending receipt and integration of the NOC outage log. |
 | Customer waiting time | Status history is unavailable, preventing separate measurement of waiting duration. |
 | Automatic closure | Automatic and manually confirmed resolutions cannot be reliably distinguished. |
 | Dashboard consistency | Dashboard measures and report-level deduplication require reconciliation. |
-| Reporting month | Closure-based SLA and FTR reporting requires confirmation against the agreed creation-month business rule. |
+| Reporting month | Closure-date attribution for SLA and resolution-time measures is provisional and requires mentor or client confirmation. Monthly report implementation must be reconciled with the approved convention. |
 
 ## 10. Outage Impact Analysis
 
