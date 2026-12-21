@@ -158,11 +158,12 @@ st.html("""
 # 3. DATABASE CONNECTION
 # ============================================================
 
-DB_PATH = (
-    Path(__file__).resolve().parent
-    / "data"
-    / "warehouse.duckdb"
-)
+_ROOT = Path(__file__).resolve().parent
+_FULL_DB = _ROOT / "data" / "warehouse.duckdb"
+_DEMO_DB = _ROOT / "demo" / "demo.duckdb"
+
+# Laptop: full warehouse. Public deployment: stripped demo database.
+DB_PATH = _FULL_DB if _FULL_DB.exists() else _DEMO_DB
 
 
 @st.cache_data(ttl=300, max_entries=128, show_spinner=False)
