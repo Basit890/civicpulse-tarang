@@ -580,3 +580,39 @@ Historical FTR verification uses the current provisional reporting methodology, 
 The one-command rebuild has been verified in the existing development environment. Verification on a completely clean machine remains outstanding.
 
 Acceptance checks must be repeated following changes to warehouse deduplication, reporting definitions or source data.
+
+### Load-order independence verification
+
+Run:
+
+    python -m pipeline.verify_load_order
+
+The verification builds two independent temporary databases
+using chronological and reverse chronological monthly ingestion.
+
+Verified results:
+
+| Indicator | Forward | Reverse |
+|---|---:|---:|
+| Raw records | 34760 | 34760 |
+| Loaded records | 34014 | 34014 |
+| Rejected records | 746 | 746 |
+| Fact records | 34014 | 34014 |
+| Repeat-eligible tickets | 29608 | 29608 |
+| Repeat complaints | 1566 | 1566 |
+| Repeat rate | 5.29% | 5.29% |
+
+All ten non-log warehouse tables contain identical records.
+Repeat breakdowns by area and issue type are identical.
+Both ingestion run logs reconcile successfully.
+
+Run-log contents are excluded from direct comparison because
+they describe individual ingestion events.
+
+Result: PASSED (2026-12-21).
+
+These results represent the baseline before central warehouse
+deduplication. Repeat the verification after integration.
+
+The verification does not modify the existing warehouse
+or original source files.
