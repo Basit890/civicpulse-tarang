@@ -577,3 +577,177 @@ publication authorization.
 Report generation uses a read-only warehouse connection.
 
 No client approval or final release acceptance is assumed.
+
+## Week 4 — Privacy and Reproducible Pipeline Verification
+
+### One-command warehouse rebuild
+
+After installing the project dependencies and placing all 12 monthly source files and the required targets file in their documented locations, run:
+
+```bash
+python -m pipeline.run
+```
+
+Alternatively, where GNU Make is available:
+
+```bash
+make run
+```
+
+The pipeline automatically performs:
+
+1. Monthly source-file validation and ingestion.
+2. Warehouse construction.
+3. Record reconciliation and structural verification.
+4. Database privacy schema verification.
+5. Personal identifier value auditing.
+
+The warehouse is constructed in a temporary database and replaces the destination database only after successful verification. Raw source files are not modified.
+
+Close the dashboard and other warehouse connections before rebuilding.
+
+An alternative output database can be specified:
+
+```bash
+python -m pipeline.run --db data/rebuild_test.duckdb
+```
+
+### Privacy controls
+
+The pipeline implements the following controls:
+
+- Customer names and phone numbers are excluded from the warehouse.
+- Original customer identifiers are replaced with SHA-256 hashes.
+- Raw files and generated databases are excluded from Git.
+- Database diagnostics display aggregate information rather than individual records.
+- Dashboard reporting uses aggregated operational information.
+- Repository text is audited for potential embedded personal identifiers.
+
+Hashed customer identifiers are pseudonymous and must not be treated as fully anonymous data.
+
+### Privacy verification commands
+
+```bash
+python -m pipeline.privacy
+python -m pipeline.privacy_values
+python -m pipeline.privacy_repository
+python -m pipeline.privacy_content
+```
+
+Alternatively:
+
+```bash
+make privacy
+```
+
+### Independent rebuild consistency
+
+Generate two independent warehouse databases:
+
+```bash
+python -m pipeline.run --db data/rebuild_test.duckdb
+python -m pipeline.run --db data/rebuild_test_second.duckdb
+```
+
+Compare their schemas and contents:
+
+```bash
+python -m pipeline.verify_rebuild
+```
+
+Execution timestamps in `run_log` are excluded from the comparison because they naturally differ between runs.
+
+### Historical FTR stability
+
+```bash
+python -m pipeline.verify_historical_ftr
+```
+
+This verification loads the first 11 monthly files, calculates March's first-time resolution results, loads October's file and recalculates March's results.
+
+The verification uses an isolated temporary database and does not modify the working warehouse.
+
+### Acceptance verification results
+
+Verification date: 20 December 2026.
+
+| Acceptance criterion | Verified result |
+|---|---|
+| Monthly source files processed | 12 |
+| Raw records | 34,760 |
+| Accepted records | 34,014 |
+| Rejected records | 746 |
+| Record reconciliation | Passed |
+| Independent warehouse tables compared | 11 |
+| Independent rebuild consistency | Passed |
+| Database columns inspected | 72 |
+| Database text columns audited | 49 |
+| Forbidden personal identifier columns | 0 |
+| Detected original personal identifier values | 0 |
+| Repository content privacy audit | Passed |
+| March FTR eligible resolutions | 1,817 |
+| March FTR successful resolutions | 1,693 |
+| March FTR unsuccessful resolutions | 124 |
+| Historical March FTR before October | 93.18% |
+| Historical March FTR after October | 93.18% |
+| Historical service areas compared | 16 |
+| Changed service areas | 0 |
+| Automated regression and acceptance tests | 56 passed |
+
+### Automated tests
+
+```bash
+python -m pytest tests -q
+```
+
+The test suite includes:
+
+- 25 existing regression tests.
+- 19 privacy acceptance tests.
+- 12 rebuild consistency and destination protection tests.
+
+### Verification limitations
+
+Privacy verification covers the supported database fields, repository text formats and identifier matching rules. It does not guarantee detection of every transformed or embedded personal identifier.
+
+Historical FTR verification uses the current provisional reporting methodology, including canonical ticket selection, closure timestamps as resolution proxies and a seven-day follow-up window.
+
+The one-command rebuild has been verified in the existing development environment. Verification on a completely clean machine remains outstanding.
+
+Acceptance checks must be repeated following changes to warehouse deduplication, reporting definitions or source data.
+
+### Load-order independence verification
+
+Run:
+
+    python -m pipeline.verify_load_order
+
+The verification builds two independent temporary databases
+using chronological and reverse chronological monthly ingestion.
+
+Verified results:
+
+| Indicator | Forward | Reverse |
+|---|---:|---:|
+| Raw records | 34760 | 34760 |
+| Loaded records | 34014 | 34014 |
+| Rejected records | 746 | 746 |
+| Fact records | 34014 | 34014 |
+| Repeat-eligible tickets | 29608 | 29608 |
+| Repeat complaints | 1566 | 1566 |
+| Repeat rate | 5.29% | 5.29% |
+
+All ten non-log warehouse tables contain identical records.
+Repeat breakdowns by area and issue type are identical.
+Both ingestion run logs reconcile successfully.
+
+Run-log contents are excluded from direct comparison because
+they describe individual ingestion events.
+
+Result: PASSED (2026-12-21).
+
+These results represent the baseline before central warehouse
+deduplication. Repeat the verification after integration.
+
+The verification does not modify the existing warehouse
+or original source files.
