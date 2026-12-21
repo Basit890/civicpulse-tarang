@@ -442,6 +442,141 @@ authorization to publish confidential client information.
 - Implementation of cross-channel deduplication.
 - Formal client acceptance.
 
+## 18. Week 4 - Findings and Operational Reporting
+
+Updated: 17 December 2026.
+
+### Implementation Status
+
+The provisional baseline reporting implementation includes:
+
+- Customer complaint findings report.
+- Repeat complaint analysis by area, issue and month.
+- First Time Resolution (FTR) analysis.
+- Avoidable repeat complaint estimation.
+- Conditional technician visit savings scenarios.
+- Six analytical figures and three recommendations.
+- Weekly Ticket Position report.
+- Monthly Service Report.
+- Fourteen stored SQL reporting queries.
+- Automated report generation.
+- Automated reporting acceptance tests.
+
+### Reporting Architecture
+
+| Component | Location |
+|---|---|
+| Reporting SQL queries | report/queries/ |
+| Chart generator | report/generate_charts.py |
+| Operational report generator | report/generate_operational_reports.py |
+| Reporting acceptance tests | tests/test_reporting.py |
+| Findings report | report/findings.md |
+| Generated charts | report/charts/ |
+| Local evidence | report/evidence/ |
+| Local operational reports | report/operational/ |
+
+### Reproduction Instructions
+
+Prerequisites:
+
+- An activated Python virtual environment.
+- Installed project dependencies.
+- Authorized client datasets.
+- A successfully built warehouse at data/warehouse.duckdb.
+
+Install dependencies:
+
+    python -m pip install -r requirements.txt
+
+Generate analytical charts and evidence:
+
+    python report/generate_charts.py
+
+Generate operational reports:
+
+    python report/generate_operational_reports.py
+
+Generate reports for a specified period:
+
+    python report/generate_operational_reports.py --week-ending 2026-10-25 --month 2026-10
+
+Run reporting acceptance tests:
+
+    python -m pytest tests/test_reporting.py -v
+
+Run the complete project test suite:
+
+    python -m pytest -q
+
+The findings narrative must be reviewed and updated after
+regenerating the underlying analytical results.
+
+Generated operational HTML reports support A4 portrait printing.
+
+### Automated Verification
+
+The provisional baseline passed 51 automated tests:
+
+- 25 existing project tests.
+- 26 reporting acceptance tests.
+
+Reporting verification covers:
+
+- Canonical ticket uniqueness.
+- Duplicate record selection.
+- Repeat complaint eligibility and seven-day boundaries.
+- FTR eligibility and observation boundaries.
+- Weekly backlog reconciliation.
+- Monthly percentage calculations.
+- Cross-report numerical consistency.
+- Savings scenario calculations.
+- Historical stability simulation.
+- Operational report regeneration.
+- Warehouse immutability during report generation.
+- Report structure and chart availability.
+
+Historical stability simulation does not replace formal
+ingestion-based historical stability acceptance testing.
+
+Warehouse-dependent reporting tests require the local
+warehouse. Skipped tests must not be treated as passed tests.
+
+### Business Rule Status
+
+All reporting results remain provisional.
+
+Outstanding decisions include:
+
+- Centralized canonical ticket handling.
+- One-hour cross-channel deduplication.
+- Monthly SLA and FTR reporting cohorts.
+- Outage-inclusive and outage-exclusive reporting.
+- Technician visit estimation assumptions.
+- Centralized repeat complaint and FTR calculations.
+- Written client confirmation.
+
+The area standardization and original five centralized
+business measures have already been merged into main.
+
+The reporting implementation currently uses a temporary
+canonical fault ticket view without modifying the permanent
+warehouse.
+
+Dashboard and report reconciliation must be completed
+following agreement on the shared business rules.
+
+### Data Protection
+
+Raw datasets, warehouse databases, customer-level records,
+local evidence and confidential operational reports must
+not be committed to the repository.
+
+Aggregate findings and generated charts also require
+publication authorization.
+
+Report generation uses a read-only warehouse connection.
+
+No client approval or final release acceptance is assumed.
 
 ## Week 4 — Privacy and Reproducible Pipeline Verification
 
