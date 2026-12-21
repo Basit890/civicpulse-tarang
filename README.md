@@ -578,7 +578,7 @@ Report generation uses a read-only warehouse connection.
 
 No client approval or final release acceptance is assumed.
 
-## Week 4 — Privacy and Reproducible Pipeline Verification
+## 19. Week 4 - Privacy and Reproducible Pipeline Verification
 
 ### One-command warehouse rebuild
 
@@ -751,3 +751,41 @@ deduplication. Repeat the verification after integration.
 
 The verification does not modify the existing warehouse
 or original source files.
+
+## 20. Week 4 - Integrated Acceptance Results
+
+Verification date: 21 December 2026.
+
+The findings report and privacy/rebuild contributions were
+successfully integrated on the local integration/week4-final branch.
+
+| Acceptance criterion | Result |
+|---|---|
+| Existing regression tests | 25 passed |
+| Reporting acceptance tests | 26 passed |
+| Privacy acceptance tests | 19 passed |
+| Rebuild acceptance tests | 12 passed |
+| Total automated tests | 82 passed |
+| Monthly files processed | 12 |
+| Raw records | 34,760 |
+| Accepted records | 34,014 |
+| Rejected records | 746 |
+| Record reconciliation | Passed |
+| Warehouse tables inspected | 11 |
+| Database columns inspected | 72 |
+| Database text columns audited | 49 |
+| Git-tracked files inspected | 63 |
+| Repository text files inspected | 57 |
+| Original personal identifier matches | 0 |
+| One-command pipeline rebuild | Passed |
+| Database privacy verification | Passed |
+| Repository privacy verification | Passed |
+
+These results represent the integrated provisional baseline
+before central warehouse deduplication.
+
+Privacy verification is limited to the supported audit scope.
+Clean-machine verification and final client acceptance remain
+outstanding.
+
+Acceptance checks must be repeated after central deduplication.
