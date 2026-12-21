@@ -794,3 +794,12 @@ def test_operational_report_percentage_helpers():
     assert module.format_pct(None) == "N/A"
     assert module.format_pct(93.46) == "93.5%"
     assert module.format_count(2182) == "2,182"
+
+def test_repeat_rate_valid_range(con):
+    summary = query(con, "01_repeat_summary.sql")
+    assert not summary.empty
+
+    rate = summary["repeat_rate_pct"]
+    assert rate.notna().all()
+    assert (rate >= 0).all()
+    assert (rate <= 100).all()
